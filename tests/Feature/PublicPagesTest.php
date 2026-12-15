@@ -87,6 +87,13 @@ class PublicPagesTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('tools/organize-pdf'));
     }
 
+    public function test_the_edit_pdf_tool_is_public()
+    {
+        $this->get(route('tools.edit-pdf'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('tools/edit-pdf'));
+    }
+
     public function test_the_resize_images_tool_is_public()
     {
         $this->get(route('tools.resize-images'))

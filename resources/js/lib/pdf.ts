@@ -39,10 +39,8 @@ function hasPdfHeader(bytes: Uint8Array): boolean {
     );
 }
 
-/** Check a PDF can be merged, count its pages and draw its first page. */
-export async function preparePdf(file: File): Promise<Prepared<PdfMeta>> {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-
+/** Refuse files that aren't PDFs, and locked ones. */
+export function checkPdf(bytes: Uint8Array): void {
     if (!hasPdfHeader(bytes)) {
         throw new FileProblem("This isn't a PDF.");
     }
@@ -50,6 +48,13 @@ export async function preparePdf(file: File): Promise<Prepared<PdfMeta>> {
     if (isEncrypted(bytes)) {
         throw new FileProblem('This PDF is password-protected or locked.');
     }
+}
+
+/** Check a PDF can be merged, count its pages and draw its first page. */
+export async function preparePdf(file: File): Promise<Prepared<PdfMeta>> {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+
+    checkPdf(bytes);
 
     const { getDocument } = await loadPdfJs();
     let document;

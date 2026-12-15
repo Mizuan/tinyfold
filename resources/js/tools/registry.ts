@@ -3,6 +3,7 @@ import {
     ArrowRightLeft,
     Crop,
     FileImage,
+    FilePenLine,
     Files,
     FileOutput,
     ImageDown,
@@ -18,6 +19,7 @@ import {
     compressPdf,
     convertImages,
     cropImages,
+    editPdf,
     imagesToPdf,
     mergeImages,
     mergePdfs,
@@ -47,6 +49,14 @@ export const toolGroups = [
 ] as const;
 
 export const tools: Tool[] = [
+    {
+        slug: 'edit-pdf',
+        group: 'pdf',
+        title: 'Edit PDF',
+        description: 'Change words, add text in English or Dhivehi, and sign.',
+        icon: FilePenLine,
+        href: editPdf.url(),
+    },
     {
         slug: 'images-to-pdf',
         group: 'pdf',

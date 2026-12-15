@@ -31,6 +31,9 @@ export default defineConfig({
             formVariants: true,
         }),
     ]),
+    // The PDF editor's worker loads its WebAssembly with top-level await.
+    worker: { format: 'es' },
+    optimizeDeps: { exclude: ['harfbuzzjs'] },
     server: {
         watch: {
             ignored: [
