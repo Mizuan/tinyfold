@@ -52,7 +52,7 @@ export default function Home() {
                         >
                             {group.title}
                         </h2>
-                        <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                        <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                             {tools
                                 .filter((tool) => tool.group === group.key)
                                 .map((tool) => (
