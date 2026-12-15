@@ -51,10 +51,14 @@ export default function Privacy() {
                         <h2>Open-source software</h2>
                         <p>
                             Tinyfold is built with open-source libraries,
-                            including pdf-lib (MIT) and pdf.js (Apache-2.0) for
-                            PDFs, heic-to and libheif (LGPL-3.0) for iPhone
-                            photos, fflate (MIT) for ZIP files, uqr (MIT) for QR
-                            codes, and dnd-kit (MIT).
+                            including pdf-lib (MIT), pdf.js (Apache-2.0), PDFium
+                            (BSD-3-Clause and Apache-2.0), embedpdf (MIT),
+                            HarfBuzz (MIT) and bidi-js (MIT) for PDFs, heic-to
+                            and libheif (LGPL-3.0) for iPhone photos, fflate
+                            (MIT) for ZIP files, uqr (MIT) for QR codes, and
+                            dnd-kit (MIT). Edit PDF writes with the Liberation,
+                            Carlito and Noto Sans Thaana fonts (SIL Open Font
+                            License).
                         </p>
                         <p>
                             Tinyfold itself is open source under the MIT
