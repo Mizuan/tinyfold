@@ -21,7 +21,9 @@ export default function Privacy() {
                             When you pick files, they are read and processed by
                             code running on your own device. The result is
                             created there too and saved straight to your device.
-                            We never receive, see or store your files.
+                            We never receive, see or store your files. When Edit
+                            PDF reads the words on a scan or photo, that happens
+                            on your device too.
                         </p>
                     </section>
 
@@ -53,12 +55,13 @@ export default function Privacy() {
                             Tinyfold is built with open-source libraries,
                             including pdf-lib (MIT), pdf.js (Apache-2.0), PDFium
                             (BSD-3-Clause and Apache-2.0), embedpdf (MIT),
-                            HarfBuzz (MIT) and bidi-js (MIT) for PDFs, heic-to
-                            and libheif (LGPL-3.0) for iPhone photos, fflate
-                            (MIT) for ZIP files, uqr (MIT) for QR codes, and
-                            dnd-kit (MIT). Edit PDF writes with the Liberation,
-                            Carlito and Noto Sans Thaana fonts (SIL Open Font
-                            License).
+                            HarfBuzz (MIT) and bidi-js (MIT) for PDFs,
+                            tesseract.js and Tesseract (Apache-2.0) with
+                            Leptonica (BSD-2-Clause) to read scans, heic-to and
+                            libheif (LGPL-3.0) for iPhone photos, fflate (MIT)
+                            for ZIP files, uqr (MIT) for QR codes, and dnd-kit
+                            (MIT). Edit PDF writes with the Liberation, Carlito
+                            and Noto Sans Thaana fonts (SIL Open Font License).
                         </p>
                         <p>
                             Tinyfold itself is open source under the MIT
