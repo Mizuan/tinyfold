@@ -1,9 +1,11 @@
+import { GripVertical } from 'lucide-react';
 import type { PointerEvent } from 'react';
 import { useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { toHex } from './controls';
 import { isRtl } from './direction';
 import { cssFont } from './font-faces';
+import { InlineText } from './inline-text';
 import { moveBox, resizeBox } from './place';
 import type { Corner } from './place';
 import { lineHeight } from './row-height';
@@ -39,6 +41,9 @@ export default function ItemBox({
     onSelect,
     onDragging,
     onChange,
+    dhivehi,
+    onText,
+    onDone,
 }: {
     item: Item;
     page: PageInfo;
@@ -50,6 +55,10 @@ export default function ItemBox({
     onSelect: () => void;
     onDragging: (dragging: boolean) => void;
     onChange: (item: Item) => void;
+    dhivehi: boolean;
+    /** New words for added text. */
+    onText: (text: string) => void;
+    onDone: () => void;
 }) {
     const drag = useRef<Drag | null>(null);
     // Where it is while being dragged; saved as one change at the end.
@@ -135,7 +144,10 @@ export default function ItemBox({
             onPointerDown={start(null)}
             {...pointer}
             onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
+                if (
+                    event.target === event.currentTarget &&
+                    (event.key === 'Enter' || event.key === ' ')
+                ) {
                     event.preventDefault();
                     onSelect();
                 }
@@ -165,17 +177,37 @@ export default function ItemBox({
             }
         >
             {shown.type === 'text' && (
-                <span
-                    dir={rtl ? 'rtl' : 'ltr'}
-                    className="block min-h-[1em] min-w-2 whitespace-pre [font-kerning:normal] [font-variant-ligatures:none] [text-rendering:geometricPrecision]"
+                <InlineText
+                    label="Text"
+                    value={shown.text}
+                    multiline
+                    dhivehi={dhivehi}
+                    editable={selected && !draft}
+                    placeholder="Type here"
+                    onChange={onText}
+                    onDone={onDone}
+                    className="min-h-[1em] min-w-2"
                     style={{
                         fontFamily: cssFont(shown.font, shown, shown.text),
                         fontSize: shown.size * scale,
                         lineHeight: lineHeight(rtl),
                         color: toHex(shown.color),
+                        caretColor: toHex(shown.color),
                     }}
+                />
+            )}
+            {selected && shown.type === 'text' && (
+                <span
+                    aria-hidden="true"
+                    title="Drag to move"
+                    onPointerDown={start(null)}
+                    {...pointer}
+                    className={cn(
+                        'absolute -top-1 flex size-6 -translate-y-full touch-none items-center justify-center rounded-md bg-brand text-white shadow-sm pointer-coarse:size-9 [&_svg]:size-4',
+                        rtl ? 'right-0' : 'left-0',
+                    )}
                 >
-                    {shown.text || ' '}
+                    <GripVertical />
                 </span>
             )}
             {shown.type === 'image' && picture && (

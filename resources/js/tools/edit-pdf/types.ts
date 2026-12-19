@@ -1,4 +1,5 @@
 import type { FontFamily } from './fonts';
+import type { Point } from './matrix';
 
 export type Align = 'left' | 'center' | 'right';
 
@@ -7,7 +8,25 @@ export type Color = { r: number; g: number; b: number };
 /** An upright box in points, from the page's top-left corner. */
 export type Box = { x: number; y: number; width: number; height: number };
 
-/** A line of text already in the PDF. */
+export type TextStyle = { font: FontFamily; bold: boolean; italic: boolean };
+
+/** A line read off a scan or photo, and how to write over it. */
+export type ScanLine = {
+    /** Where the words are. */
+    words: Box;
+    /** What to clear: the words, with a little room around them. */
+    clear: Box;
+    /** Height of the baseline from the top of the page. */
+    baseline: number;
+    size: number;
+    font: FontFamily;
+    bold: boolean;
+    color: Color;
+    /** The paper's colour around the words. */
+    paper: Color;
+};
+
+/** A line of text already in the PDF, or read off a scan. */
 export type PageLine = {
     id: string;
     text: string;
@@ -17,10 +36,20 @@ export type PageLine = {
     rtl: boolean;
     /** How the line seems to be aligned with the lines around it. */
     align: Align;
+    /** Where the baseline starts and ends on the page. */
+    start: Point;
+    end: Point;
+    /** The closest font we have, for typing over the line. */
+    style: TextStyle;
+    color: Color;
+    /** Only for lines read off a scan. */
+    scan?: ScanLine;
+    /** How sure the reading is, 0 to 100, for lines read off a scan. */
+    confidence?: number;
 };
 
-/** New words for a line already in the PDF; empty text deletes it. */
-export type LineEdit = { text: string; align: Align };
+/** New words for a line; empty text deletes it. */
+export type LineEdit = { text: string; align: Align; scan?: ScanLine };
 
 /** Edited lines by line id. */
 export type LineEdits = Record<string, LineEdit>;
@@ -109,6 +138,7 @@ export type Requests = {
         covers: CoverItem[];
     };
     missing: { text: string };
+    scan: { page: number };
     save: { edits: Edits; assets: Record<string, Blob> };
 };
 
@@ -117,6 +147,8 @@ export type Replies = {
     lines: PageLine[];
     render: RenderedPage;
     missing: string[];
+    /** The page drawn for reading, or null when it isn't a scan. */
+    scan: Bitmap | null;
     save: SavedPdf;
 };
 

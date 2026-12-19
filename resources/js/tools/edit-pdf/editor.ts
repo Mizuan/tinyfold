@@ -4,14 +4,15 @@ import { FontBook } from './font-book';
 import type { FontFile } from './fonts';
 import { guessAlign } from './lines';
 import type { LineGroup } from './lines';
-import { compose, invert, transformBox } from './matrix';
+import { apply, compose, invert, transformBox } from './matrix';
 import type { Matrix } from './matrix';
-import { Pdfium } from './pdfium';
+import { OBJECT_FORM, OBJECT_IMAGE, Pdfium } from './pdfium';
 import { PrivateCopies } from './private-copies';
 import { readPage } from './read-page';
 import type { ReadPage } from './read-page';
 import { lineHeight } from './row-height';
 import { fontOrder, Shaper } from './shape';
+import type { ShapedLine } from './shape';
 import type { LoadFont } from './shape';
 import { createSubsetter } from './subset';
 import type { Subsetter } from './subset';
@@ -27,7 +28,9 @@ import type {
     PageInfo,
     PageLine,
     RenderedPage,
+    ScanLine,
     SavedPdf,
+    LineEdit,
     LineOutcomes,
     TextItem,
 } from './types';
@@ -37,6 +40,12 @@ export type EncodeJpeg = (image: Bitmap) => Promise<Uint8Array<ArrayBuffer>>;
 const MAX_PIXELS = 16_000_000;
 /** Longest side of the pictures compared after saving. */
 const CHECK_SIZE = 900;
+/** Pixels per point for reading a scan: about 250 dots an inch. */
+const READ_SCALE = 250 / 72;
+/** Pages with fewer lines of real text than this may be scans. */
+const FEW_LINES = 3;
+/** Share of the page pictures must cover for it to count as a scan. */
+const SCAN_COVER = 0.3;
 
 const boxOf = (group: LineGroup, toView: Matrix): Box => {
     const cos = Math.cos(group.angle);
@@ -57,6 +66,8 @@ const inReadingOrder = (groups: LineGroup[], toView: Matrix) =>
         .sort(
             (a, b) => Math.round((a.box.y - b.box.y) / 3) || a.box.x - b.box.x,
         );
+
+const scanStyle = (scan: ScanLine) => ({ bold: scan.bold, italic: false });
 
 const isNested = (group: LineGroup, read: ReadPage) =>
     group.pieces.some((piece) => read.objects.get(piece.key)?.nested);
@@ -167,23 +178,68 @@ export class PdfEditor {
 
     lines(index: number): PageLine[] {
         return this.withPage(this.document, index, (page) => {
-            const lines = inReadingOrder(
-                readPage(this.pdfium, page).groups,
-                this.toView(page, index),
-            );
+            const read = readPage(this.pdfium, page);
+            const toView = this.toView(page, index);
+            const lines = inReadingOrder(read.groups, toView);
 
-            return lines.map(({ group, box }, i) => ({
-                id: String(i),
-                text: group.text,
-                box,
-                size: group.size,
-                rtl: group.rtl,
-                align: guessAlign(
+            return lines.map(({ group, box }, i) => {
+                const object = read.objects.get(group.pieces[0].key);
+                const cos = Math.cos(group.angle);
+                const sin = Math.sin(group.angle);
+                const at = (u: number) =>
+                    apply(toView, {
+                        x: u * cos - group.v * sin,
+                        y: u * sin + group.v * cos,
+                    });
+
+                return {
+                    id: String(i),
+                    text: group.text,
                     box,
-                    lines.filter((_, j) => j !== i).map((line) => line.box),
-                    group.rtl,
-                ),
-            }));
+                    size: group.size,
+                    rtl: group.rtl,
+                    align: guessAlign(
+                        box,
+                        lines.filter((_, j) => j !== i).map((line) => line.box),
+                        group.rtl,
+                    ),
+                    start: at(group.start),
+                    end: at(group.end),
+                    style: {
+                        font: object?.match.family ?? 'sans',
+                        bold: object?.match.bold ?? false,
+                        italic: object?.match.italic ?? false,
+                    },
+                    color: object?.color ?? { r: 0, g: 0, b: 0 },
+                };
+            });
+        });
+    }
+
+    /** A scanned page drawn sharp enough to read, or null for other pages. */
+    scan(index: number): Bitmap | null {
+        const { api } = this.pdfium;
+
+        return this.withPage(this.document, index, (page) => {
+            if (readPage(this.pdfium, page).groups.length >= FEW_LINES) {
+                return null;
+            }
+
+            const { width, height } = this.pages[index];
+            const covered = this.pdfium.objects(page).reduce((sum, object) => {
+                const type = api.FPDFPageObj_GetType(object);
+                const bounds =
+                    (type === OBJECT_IMAGE || type === OBJECT_FORM) &&
+                    this.pdfium.bounds(object);
+
+                return bounds
+                    ? sum + (bounds[2] - bounds[0]) * (bounds[3] - bounds[1])
+                    : sum;
+            }, 0);
+
+            return covered >= width * height * SCAN_COVER
+                ? this.draw(page, index, READ_SCALE)
+                : null;
         });
     }
 
@@ -221,7 +277,9 @@ export class PdfEditor {
                 return { bitmap: this.draw(page, index, scale), outcomes };
             });
 
-        return covers.length || this.editsInsideForm(index, lines)
+        return covers.length ||
+            Object.values(lines).some((edit) => edit.scan) ||
+            this.editsInsideForm(index, lines)
             ? this.withFreshCopy(drawIn)
             : drawIn(this.document, fonts);
     }
@@ -466,6 +524,9 @@ export class PdfEditor {
                 ? fontOrder(item.font, item, isRtl(item.text))
                 : [],
         );
+        const forScans = Object.values(lines).flatMap(({ text, scan }) =>
+            scan ? fontOrder(scan.font, scanStyle(scan), isRtl(text)) : [],
+        );
         const forLines = Object.keys(lines).length
             ? this.withPage(this.document, index, (page) => {
                   const read = readPage(this.pdfium, page);
@@ -479,7 +540,9 @@ export class PdfEditor {
               })
             : [];
 
-        await this.shaper.prepare([...new Set([...forItems, ...forLines])]);
+        await this.shaper.prepare([
+            ...new Set([...forItems, ...forLines, ...forScans]),
+        ]);
     }
 
     /** Make every change to a loaded page. */
@@ -502,7 +565,16 @@ export class PdfEditor {
         const toPage = invert(toView);
         const outcomes: LineOutcomes = {};
 
-        if (Object.keys(lines).length) {
+        // Scans are cleared before anything new is drawn, which clearing would take away.
+        const scans = Object.entries(lines).flatMap(([id, edit]) =>
+            edit.scan ? [{ id, edit, scan: edit.scan }] : [],
+        );
+        const scanned = scans.map((each) => ({
+            ...each,
+            painted: copies.clear(transformBox(toPage, each.scan.clear)),
+        }));
+
+        if (Object.keys(lines).length > scans.length) {
             this.applyLines(target, copies, lines, toView, outcomes);
         }
 
@@ -515,6 +587,29 @@ export class PdfEditor {
                     copies.clear(transformBox(toPage, cover)),
                 ]),
         );
+
+        for (const { id, edit, scan, painted } of scanned) {
+            api.FPDFPage_InsertObject(
+                target.page,
+                this.pdfium.newRectangle(
+                    painted.x,
+                    painted.y,
+                    painted.width,
+                    painted.height,
+                    scan.paper,
+                ),
+            );
+            outcomes[id] = {
+                substituted: null,
+                box: this.drawScanLine(
+                    target,
+                    edit.text,
+                    edit.align,
+                    scan,
+                    toPage,
+                ),
+            };
+        }
 
         for (const item of items) {
             if (item.type === 'cover') {
@@ -575,7 +670,7 @@ export class PdfEditor {
         inReadingOrder(read.groups, toView).forEach(({ group }, i) => {
             const edit = lines[i];
 
-            if (!edit || edit.text === group.text) {
+            if (!edit || edit.scan || edit.text === group.text) {
                 return;
             }
 
@@ -616,6 +711,54 @@ export class PdfEditor {
         for (const object of waiting) {
             api.FPDFPage_InsertObject(target.page, object);
         }
+    }
+
+    /** Write a line over a cleared scan, keeping the edge `align` names in place. */
+    private drawScanLine(
+        target: Target,
+        text: string,
+        align: LineEdit['align'],
+        scan: ScanLine,
+        toPage: Matrix,
+    ): Box | null {
+        const words = text.trim();
+
+        if (!words) {
+            return null;
+        }
+
+        const rtl = isRtl(words);
+        const shaped: ShapedLine = this.shaper.shape(
+            words,
+            fontOrder(scan.font, scanStyle(scan), rtl),
+            rtl,
+        );
+        const width = shaped.width * scan.size;
+        const { words: at } = scan;
+        const x =
+            align === 'right'
+                ? at.x + at.width - width
+                : align === 'center'
+                  ? at.x + (at.width - width) / 2
+                  : at.x;
+
+        for (const object of drawShaped(
+            target,
+            shaped,
+            words,
+            scan.size,
+            compose([1, 0, 0, -1, x, scan.baseline], toPage),
+            scan.color,
+        )) {
+            this.pdfium.api.FPDFPage_InsertObject(target.page, object);
+        }
+
+        return {
+            x,
+            y: scan.baseline - scan.size * 0.8,
+            width,
+            height: scan.size * 1.05,
+        };
     }
 
     private drawText(target: Target, item: TextItem, toPage: Matrix): void {

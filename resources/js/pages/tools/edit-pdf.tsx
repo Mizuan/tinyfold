@@ -24,6 +24,7 @@ import {
 } from '@/tools/edit-pdf/history';
 import type { History } from '@/tools/edit-pdf/history';
 import { nudge } from '@/tools/edit-pdf/item-box';
+import { stopReading } from '@/tools/edit-pdf/ocr';
 import PageView from '@/tools/edit-pdf/page-view';
 import type { Mode, Selection } from '@/tools/edit-pdf/page-view';
 import { preparePicture } from '@/tools/edit-pdf/pictures';
@@ -91,7 +92,13 @@ export default function EditPdf() {
     const unsaved = changes > 0 && result === null;
 
     // The worker holds the PDF; stop it when the tool closes or the file changes.
-    useEffect(() => () => client?.close(), [client]);
+    useEffect(
+        () => () => {
+            client?.close();
+            stopReading();
+        },
+        [client],
+    );
 
     useEffect(() => {
         const element = column.current;
@@ -368,7 +375,10 @@ export default function EditPdf() {
         group: string | null,
     ) => {
         const { [line.id]: _old, ...others } = edits.lines[page] ?? {};
-        const same = !edit || edit.text === line.text;
+        const same =
+            !edit ||
+            (edit.text === line.text &&
+                JSON.stringify(edit.scan) === JSON.stringify(line.scan));
         const lines = same ? others : { ...others, [line.id]: edit };
 
         checkLetters(edit?.text ?? '');
@@ -376,6 +386,26 @@ export default function EditPdf() {
             { ...edits, lines: { ...edits.lines, [page]: lines } },
             group && `${group}-${page}-${line.id}`,
         );
+    };
+
+    const typeOnLine = (page: number, line: PageLine, text: string) => {
+        const edit = edits.lines[page]?.[line.id];
+
+        editLine(
+            page,
+            line,
+            {
+                text,
+                align: edit?.align ?? line.align,
+                scan: edit?.scan ?? line.scan,
+            },
+            'typing',
+        );
+    };
+
+    const typeInItem = (item: TextItem, text: string) => {
+        checkLetters(text);
+        updateItem({ ...item, text }, `typing-${item.id}`);
     };
 
     const save = async () => {
@@ -693,12 +723,10 @@ export default function EditPdf() {
                             </p>
                         )}
                         <ul className="list-disc space-y-1.5 pl-4 text-xs text-muted-foreground">
+                            <li>Click a line of text and type to change it.</li>
                             <li>
-                                Click a line of text to change or delete it.
-                            </li>
-                            <li>
-                                On a scan, cover the old words, then add new
-                                text on top.
+                                On scans and photos the words are read for you,
+                                on this device. Check them before you save.
                             </li>
                             <li>
                                 A cover also removes the words and pixels under
@@ -767,6 +795,19 @@ export default function EditPdf() {
                                                         )}
                                                         pictures={pictures}
                                                         selection={selection}
+                                                        dhivehi={dhivehi}
+                                                        onItemText={typeInItem}
+                                                        onEditLine={(
+                                                            line,
+                                                            text,
+                                                        ) =>
+                                                            typeOnLine(
+                                                                index,
+                                                                line,
+                                                                text,
+                                                            )
+                                                        }
+                                                        onDone={() => finish()}
                                                         onSelect={finish}
                                                         onItem={(item) =>
                                                             updateItem(item)

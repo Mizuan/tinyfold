@@ -77,6 +77,12 @@ async function handle(request: EditorRequest): Promise<void> {
         case 'lines':
             post({ id, type: 'done', value: pdf.lines(payload.page) });
             break;
+        case 'scan': {
+            const value = pdf.scan(payload.page);
+
+            post({ id, type: 'done', value }, value ? [value.data.buffer] : []);
+            break;
+        }
         case 'missing':
             post({ id, type: 'done', value: await pdf.missing(payload.text) });
             break;

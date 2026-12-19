@@ -5,7 +5,7 @@ import { fontFile } from './fonts';
 
 const loaded = new Map<FontFile, Promise<unknown>>();
 
-const familyOf = (file: FontFile) => `Tinyfold ${file}`;
+export const familyOf = (file: FontFile) => `Tinyfold ${file}`;
 
 /**
  * The CSS font for new text, loading its files on first use. Every file is

@@ -3,16 +3,27 @@ import { useEffect, useRef, useState } from 'react';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import type { EditorClient } from './client';
+import { toHex } from './controls';
+import { isRtl } from './direction';
+import { cssFont, familyOf, loadFace } from './font-faces';
+import type { FontFile } from './fonts';
+import { InlineText, useBaseline } from './inline-text';
 import ItemBox from './item-box';
+import { readText } from './ocr';
+import { lineHeight } from './row-height';
+import { scanLines, toGreyscale } from './scan-lines';
+import type { Measure } from './scan-lines';
 import type {
     Box,
     Color,
     CoverItem,
     Item,
+    LineEdit,
     LineEdits,
     LineOutcomes,
     PageInfo,
     PageLine,
+    TextItem,
 } from './types';
 
 export type Mode = 'select' | 'text' | 'cover';
@@ -27,6 +38,124 @@ const NO_COVERS: CoverItem[] = [];
 /** Pages start loading this far before they scroll into view. */
 const AHEAD = '900px 0px';
 const PANEL_WIDTH = 400;
+/** Pages with fewer lines of real text than this are checked for scans. */
+const FEW_LINES = 3;
+
+const MEASURED: FontFile[] = [
+    'LiberationSans-Regular',
+    'LiberationSerif-Regular',
+    'NotoSansThaana-Regular',
+];
+
+/** Measures the ink of words in the fonts that stand in for scanned text. */
+async function measurer(): Promise<Measure> {
+    MEASURED.forEach(loadFace);
+    await Promise.all(
+        MEASURED.map((file) =>
+            document.fonts.load(`100px "${familyOf(file)}"`),
+        ),
+    );
+
+    const context = new OffscreenCanvas(1, 1).getContext('2d');
+
+    return (text, file) => {
+        if (!context) {
+            return 0;
+        }
+
+        context.font = `100px "${familyOf(file)}"`;
+
+        const ink = context.measureText(text);
+
+        return (ink.actualBoundingBoxLeft + ink.actualBoundingBoxRight) / 100;
+    };
+}
+
+const overlaps = (a: Box, b: Box) =>
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
+
+/** A line's words placed on the page, editable or not. */
+function PlacedLine({
+    line,
+    edit,
+    scale,
+    dhivehi,
+    editable,
+    hidden = false,
+    onChange,
+    onDone,
+}: {
+    line: PageLine;
+    edit: LineEdit | undefined;
+    scale: number;
+    dhivehi: boolean;
+    editable: boolean;
+    /** Until the page is redrawn without the old words. */
+    hidden?: boolean;
+    onChange?: (text: string) => void;
+    onDone?: () => void;
+}) {
+    const text = edit?.text ?? line.text;
+    const align = edit?.align ?? line.align;
+    const scan = edit?.scan ?? line.scan;
+    const style = scan
+        ? { font: scan.font, bold: scan.bold, italic: false }
+        : line.style;
+    const size = (scan?.size ?? line.size) * scale;
+    const rtl = line.rtl || isRtl(text);
+    const family = cssFont(style.font, style, text || line.text);
+    const height = lineHeight(rtl);
+    const baseline = useBaseline(family, height);
+    const { start, end } = line;
+    const anchor =
+        align === 'right'
+            ? end
+            : align === 'center'
+              ? { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }
+              : start;
+    const angle = Math.atan2(end.y - start.y, end.x - start.x);
+    const shift = align === 'right' ? -100 : align === 'center' ? -50 : 0;
+
+    return (
+        <div
+            className={cn(
+                'absolute rounded-[2px]',
+                editable && 'outline-2 outline-offset-2 outline-brand/70',
+            )}
+            style={{
+                left: anchor.x * scale,
+                top: anchor.y * scale,
+                transformOrigin: '0 0',
+                transform: `rotate(${angle}rad) translate(${shift}%, ${-baseline * size}px)`,
+            }}
+        >
+            <InlineText
+                label={`Words on this line, was: ${line.text}`}
+                value={text}
+                multiline={false}
+                dhivehi={dhivehi}
+                editable={editable}
+                onChange={onChange}
+                onDone={onDone}
+                style={{
+                    fontFamily: family,
+                    fontSize: size,
+                    lineHeight: height,
+                    fontWeight: style.bold ? 700 : 400,
+                    fontStyle: style.italic ? 'italic' : 'normal',
+                    color: hidden
+                        ? 'transparent'
+                        : toHex(scan?.color ?? line.color),
+                    caretColor: toHex(scan?.color ?? line.color),
+                    textAlign: align,
+                }}
+            />
+        </div>
+    );
+}
 
 /**
  * One page: drawn by the same engine that saves it, with a button over every
@@ -42,8 +171,12 @@ export default function PageView({
     items,
     pictures,
     selection,
+    dhivehi,
     onSelect,
     onItem,
+    onItemText,
+    onEditLine,
+    onDone,
     onPlaceText,
     onCover,
     onSeen,
@@ -61,8 +194,14 @@ export default function PageView({
     items: Item[];
     pictures: Record<string, { url: string }>;
     selection: Selection;
+    /** Type Dhivehi with an English keyboard. */
+    dhivehi: boolean;
     onSelect: (selection: Selection) => void;
     onItem: (item: Item) => void;
+    onItemText: (item: TextItem, text: string) => void;
+    onEditLine: (line: PageLine, text: string) => void;
+    /** Finish typing. */
+    onDone: () => void;
     onPlaceText: (x: number, y: number, size: number) => void;
     onCover: (box: Box, color: Color) => void;
     /** Tells the editor how much of the page is on screen. */
@@ -77,6 +216,10 @@ export default function PageView({
     const [near, setNear] = useState(false);
     const [drawn, setDrawn] = useState(false);
     const [lines, setLines] = useState<PageLine[] | null>(null);
+    const [read, setRead] = useState<PageLine[] | null>(null);
+    const reading = useRef(false);
+    /** The line drawn without its words in the picture on screen. */
+    const [blanked, setBlanked] = useState<string | null>(null);
     const [outcomes, setOutcomes] = useState<LineOutcomes>({});
     const [dragging, setDragging] = useState<string | null>(null);
     const [band, setBand] = useState<Box | null>(null);
@@ -84,13 +227,30 @@ export default function PageView({
     const width = page.width * scale;
     const height = page.height * scale;
 
+    const all = [...(lines ?? []), ...(read ?? [])];
+    const editing =
+        selection?.kind === 'line' && selection.page === index
+            ? (all.find(({ id }) => id === selection.id) ?? null)
+            : null;
+    // The line being typed on is drawn by the browser, so the page leaves it out.
+    const drawnEdits: LineEdits = editing
+        ? {
+              ...lineEdits,
+              [editing.id]: {
+                  text: '',
+                  align: editing.align,
+                  scan: editing.scan,
+              },
+          }
+        : lineEdits;
+
     const found = items.filter(
         (item): item is CoverItem =>
             item.type === 'cover' && item.id !== dragging,
     );
     const covers = found.length ? found : NO_COVERS;
     // Only what changes the drawing; moving a picture doesn't redraw the page.
-    const drawing = JSON.stringify([lineEdits, covers]);
+    const drawing = JSON.stringify([drawnEdits, covers, editing?.id ?? null]);
 
     useEffect(() => {
         const element = frame.current;
@@ -141,6 +301,47 @@ export default function PageView({
         };
     }, [client, index, wantsLines, onError]);
 
+    const wantsReading =
+        near && lines !== null && lines.length < FEW_LINES && read === null;
+
+    useEffect(() => {
+        if (!wantsReading || reading.current) {
+            return;
+        }
+
+        reading.current = true;
+
+        // Reading takes a while, so it carries on even if the page scrolls away.
+        void client
+            .request('scan', { page: index })
+            .then(async (picture) => {
+                if (!picture) {
+                    return [];
+                }
+
+                const [found, measure] = await Promise.all([
+                    readText(toGreyscale(picture)),
+                    measurer(),
+                ]);
+
+                return scanLines(
+                    found,
+                    picture,
+                    picture.width / page.width,
+                    measure,
+                ).filter(
+                    (scanned) =>
+                        !lines?.some((line) => overlaps(line.box, scanned.box)),
+                );
+            })
+            .then(setRead, () => {
+                setRead([]);
+                onError(
+                    `The words on page ${index + 1} could not be read. You can still cover them and type over them.`,
+                );
+            });
+    }, [client, index, page.width, lines, wantsReading, onError]);
+
     useEffect(() => {
         const element = canvas.current;
 
@@ -150,7 +351,11 @@ export default function PageView({
 
         let current = true;
         const density = Math.min(window.devicePixelRatio || 1, 2.5);
-        const [edits, hidden] = JSON.parse(drawing) as [LineEdits, CoverItem[]];
+        const [edits, hidden, blank] = JSON.parse(drawing) as [
+            LineEdits,
+            CoverItem[],
+            string | null,
+        ];
         // A short wait lets fast typing settle into one drawing.
         const timer = setTimeout(() => {
             client
@@ -180,6 +385,7 @@ export default function PageView({
                                 0,
                             );
                         setOutcomes(next);
+                        setBlanked(blank);
                         setDrawn(true);
                     },
                     (error: Error) => current && onError(error.message),
@@ -273,9 +479,11 @@ export default function PageView({
     const boxOf = (each: PageLine) =>
         (lineEdits[each.id] && outcomes[each.id]?.box) || each.box;
 
-    const line =
-        selection?.kind === 'line' && selection.page === index
-            ? (lines?.find(({ id }) => id === selection.id) ?? null)
+    const line = editing;
+    // A line just finished stays on show until the page is redrawn with it.
+    const ghost =
+        blanked && blanked !== editing?.id
+            ? (all.find(({ id }) => id === blanked) ?? null)
             : null;
     const item =
         selection?.kind === 'item'
@@ -352,13 +560,19 @@ export default function PageView({
                         mode !== 'select' && 'pointer-events-none',
                     )}
                 >
-                    {lines?.map((each) => {
+                    {all.map((each) => {
                         const box = boxOf(each);
+
+                        if (each === line) {
+                            return null;
+                        }
+
                         return (
                             <button
                                 key={each.id}
                                 type="button"
                                 data-line={each.text}
+                                data-scanned={each.scan ? 'true' : undefined}
                                 aria-label={`Edit: ${each.text}`}
                                 onPointerDown={(event) =>
                                     event.stopPropagation()
@@ -409,9 +623,48 @@ export default function PageView({
                                 setDragging(active ? each.id : null)
                             }
                             onChange={onItem}
+                            dhivehi={dhivehi}
+                            onText={(text) =>
+                                each.type === 'text' && onItemText(each, text)
+                            }
+                            onDone={onDone}
                         />
                     ))}
                 </div>
+
+                {ghost && (
+                    <div className="pointer-events-none">
+                        <PlacedLine
+                            line={ghost}
+                            edit={lineEdits[ghost.id]}
+                            scale={scale}
+                            dhivehi={false}
+                            editable={false}
+                        />
+                    </div>
+                )}
+                {line && (
+                    <PlacedLine
+                        key={line.id}
+                        line={line}
+                        edit={lineEdits[line.id]}
+                        scale={scale}
+                        dhivehi={dhivehi}
+                        editable
+                        hidden={blanked !== line.id}
+                        onChange={(text) => onEditLine(line, text)}
+                        onDone={onDone}
+                    />
+                )}
+                {wantsReading && (
+                    <span
+                        role="status"
+                        className="pointer-events-none absolute top-3 right-3 flex items-center gap-2 rounded-full bg-black/75 px-3 py-1.5 text-xs font-medium text-white"
+                    >
+                        <Spinner className="size-3.5" />
+                        Reading the words…
+                    </span>
+                )}
 
                 {band && (
                     <span

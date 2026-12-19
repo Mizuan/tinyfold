@@ -11,14 +11,14 @@ import {
     Trash2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { ColorPicker, IconButton, INKS, typeDhivehi } from './controls';
+import { ColorPicker, IconButton, INKS } from './controls';
 import { isRtl } from './direction';
 import { fontFamilies } from './fonts';
 import type { FontFamily } from './fonts';
-import type { Align, LineEdit, PageLine, TextItem } from './types';
+import type { Align, LineEdit, PageLine, ScanLine, TextItem } from './types';
 
 const ALIGNS: { value: Align; label: string; icon: typeof AlignLeft }[] = [
     { value: 'left', label: 'Keep the left edge in place', icon: AlignLeft },
@@ -28,66 +28,6 @@ const ALIGNS: { value: Align; label: string; icon: typeof AlignLeft }[] = [
 
 const MIN_SIZE = 4;
 const MAX_SIZE = 200;
-
-/** The text box both panels share, with the Dhivehi keyboard. */
-function TextField({
-    label,
-    value,
-    rows,
-    dhivehi,
-    onChange,
-    onDone,
-}: {
-    label: string;
-    value: string;
-    rows: number;
-    dhivehi: boolean;
-    onChange: (text: string) => void;
-    onDone: () => void;
-}) {
-    const field = useRef<HTMLTextAreaElement>(null);
-
-    useEffect(() => {
-        const element = field.current;
-
-        element?.focus({ preventScroll: true });
-        element?.setSelectionRange(element.value.length, element.value.length);
-    }, []);
-
-    return (
-        <textarea
-            ref={field}
-            aria-label={label}
-            value={value}
-            rows={rows}
-            dir={isRtl(value) || (dhivehi && !value) ? 'rtl' : 'ltr'}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) =>
-                onChange(
-                    rows === 1
-                        ? event.target.value.replace(/\s*\n\s*/g, ' ')
-                        : event.target.value,
-                )
-            }
-            onKeyDown={(event) => {
-                const finish =
-                    event.key === 'Escape' ||
-                    (event.key === 'Enter' &&
-                        !event.nativeEvent.isComposing &&
-                        (rows === 1 || event.metaKey || event.ctrlKey));
-
-                if (finish) {
-                    event.preventDefault();
-                    onDone();
-                } else if (dhivehi) {
-                    typeDhivehi(event, onChange);
-                }
-            }}
-            className="block [field-sizing:content] w-full resize-none rounded-lg border border-input bg-background px-3 py-2 font-[system-ui,'Tinyfold_NotoSansThaana-Regular'] text-base outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        />
-    );
-}
 
 function DhivehiToggle({
     active,
@@ -129,7 +69,7 @@ const MissingNote = ({ letters }: { letters: string[] }) =>
         </Note>
     );
 
-/** Change the words of a line that's already in the PDF. */
+/** Below a line being typed on: how it lines up, and more for scans. */
 export function LinePanel({
     line,
     edit,
@@ -154,18 +94,22 @@ export function LinePanel({
 }) {
     const text = edit?.text ?? line.text;
     const align = edit?.align ?? line.align;
+    const scan = edit?.scan ?? line.scan;
     const changed = edit !== undefined;
+    const keep = (event: { preventDefault: () => void }) =>
+        // Keep the cursor in the words while pressing buttons.
+        event.preventDefault();
+    const restyle = (patch: Partial<ScanLine>, group: string) =>
+        scan && onChange({ text, align, scan: { ...scan, ...patch } }, group);
 
     return (
         <div className="space-y-2.5">
-            <TextField
-                label="The words on this line"
-                value={text}
-                rows={1}
-                dhivehi={dhivehi}
-                onChange={(next) => onChange({ text: next, align }, 'typing')}
-                onDone={onDone}
-            />
+            {line.scan && (line.confidence ?? 100) < 70 && (
+                <Note>
+                    These words may not have been read correctly. Check them
+                    before you save.
+                </Note>
+            )}
             {changed && !text.trim() && (
                 <Note>This line will be removed from the PDF.</Note>
             )}
@@ -185,6 +129,40 @@ export function LinePanel({
                 </Note>
             )}
             <MissingNote letters={missing} />
+            {scan && (
+                <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+                    <FontSelect
+                        value={scan.font}
+                        rtl={isRtl(text)}
+                        onChange={(font) => restyle({ font }, 'font')}
+                    />
+                    <SizeField
+                        value={scan.size}
+                        onChange={(size) => restyle({ size }, 'size')}
+                    />
+                    <IconButton
+                        label="Bold"
+                        active={scan.bold}
+                        aria-pressed={scan.bold}
+                        onPointerDown={keep}
+                        onClick={() => restyle({ bold: !scan.bold }, 'bold')}
+                    >
+                        <Bold />
+                    </IconButton>
+                    <ColorPicker
+                        label="Text colour"
+                        value={scan.color}
+                        choices={[
+                            {
+                                name: 'As scanned',
+                                color: line.scan?.color ?? scan.color,
+                            },
+                            ...INKS.slice(1),
+                        ]}
+                        onChange={(color) => restyle({ color }, 'color')}
+                    />
+                </div>
+            )}
             <div className="flex flex-wrap items-center gap-x-0.5 gap-y-2">
                 {ALIGNS.map(({ value, label, icon: Icon }) => (
                     <IconButton
@@ -192,8 +170,9 @@ export function LinePanel({
                         label={label}
                         active={align === value}
                         aria-pressed={align === value}
+                        onPointerDown={keep}
                         onClick={() =>
-                            onChange({ text, align: value }, 'align')
+                            onChange({ text, align: value, scan }, 'align')
                         }
                     >
                         <Icon />
@@ -204,6 +183,7 @@ export function LinePanel({
                     {changed && (
                         <IconButton
                             label="Put the line back"
+                            onPointerDown={keep}
                             onClick={onRestore}
                         >
                             <RotateCcw />
@@ -212,7 +192,7 @@ export function LinePanel({
                     <IconButton
                         label="Delete line"
                         onClick={() => {
-                            onChange({ text: '', align }, 'delete');
+                            onChange({ text: '', align, scan }, 'delete');
                             onDone();
                         }}
                     >
@@ -227,6 +207,33 @@ export function LinePanel({
                 </div>
             </div>
         </div>
+    );
+}
+
+function FontSelect({
+    value,
+    rtl,
+    onChange,
+}: {
+    value: FontFamily;
+    rtl: boolean;
+    onChange: (font: FontFamily) => void;
+}) {
+    return (
+        <select
+            aria-label="Font"
+            value={value}
+            disabled={rtl}
+            title={rtl ? 'Dhivehi uses Noto Sans Thaana' : 'Font'}
+            onChange={(event) => onChange(event.target.value as FontFamily)}
+            className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 pointer-coarse:h-11"
+        >
+            {fontFamilies.map(({ value: family, label }) => (
+                <option key={family} value={family}>
+                    {label}
+                </option>
+            ))}
+        </select>
     );
 }
 
@@ -254,35 +261,13 @@ export function TextItemPanel({
 
     return (
         <div className="space-y-2.5">
-            <TextField
-                label="Text"
-                value={item.text}
-                rows={2}
-                dhivehi={dhivehi}
-                onChange={(text) => onChange({ text }, 'typing')}
-                onDone={onDone}
-            />
             <MissingNote letters={missing} />
             <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-                <select
-                    aria-label="Font"
+                <FontSelect
                     value={item.font}
-                    disabled={rtl}
-                    title={rtl ? 'Dhivehi uses Noto Sans Thaana' : 'Font'}
-                    onChange={(event) =>
-                        onChange(
-                            { font: event.target.value as FontFamily },
-                            'font',
-                        )
-                    }
-                    className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 pointer-coarse:h-11"
-                >
-                    {fontFamilies.map(({ value, label }) => (
-                        <option key={value} value={value}>
-                            {label}
-                        </option>
-                    ))}
-                </select>
+                    rtl={rtl}
+                    onChange={(font) => onChange({ font }, 'font')}
+                />
                 <SizeField
                     value={item.size}
                     onChange={(size) => onChange({ size }, 'size')}

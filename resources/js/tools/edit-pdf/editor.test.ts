@@ -17,6 +17,7 @@ import type {
     Item,
     LineEdit,
     PageLine,
+    ScanLine,
     TextItem,
 } from './types';
 
@@ -401,6 +402,35 @@ describe('adding things', () => {
 
         expect(encoded).toBe(1);
         expect(saved.bytes.length).toBeLessThan(60_000);
+    });
+
+    it('writes over words read off a scan as real text', async () => {
+        editor.open(await fixture('mixed'));
+
+        const scan: ScanLine = {
+            words: { x: 60, y: 60, width: 160, height: 16 },
+            clear: { x: 58, y: 57, width: 164, height: 22 },
+            baseline: 73,
+            size: 12,
+            font: 'sans',
+            bold: false,
+            color: { r: 20, g: 30, b: 120 },
+            paper: { r: 238, g: 236, b: 230 },
+        };
+        const edits: Edits = {
+            lines: { 2: { s0: { text: 'Paid in full', align: 'left', scan } } },
+            items: [],
+        };
+
+        expect(editor.scan(2)).not.toBeNull();
+
+        const { outcomes } = await editor.render(2, 1, edits.lines[2], []);
+        const saved = await editor.save(edits, {});
+
+        expect(outcomes.s0.box?.x).toBeCloseTo(60, 0);
+        expect(saved.changedPages).toEqual([]);
+        editor.open(saved.bytes);
+        expect(texts(editor.lines(2))).toEqual(['Paid in full']);
     });
 
     it('places pictures', async () => {

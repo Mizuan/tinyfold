@@ -1,0 +1,258 @@
+[
+    {
+        "text": "Invoice 2026-118\n",
+        "confidence": 96,
+        "bbox": { "x0": 254, "y0": 306, "x1": 764, "y1": 362 },
+        "baseline": { "x0": 254, "y0": 362, "x1": 764, "y1": 355 },
+        "rowAttributes": {
+            "rowHeight": 63.133205,
+            "descenders": 14.133204,
+            "ascenders": 16.107813
+        },
+        "words": [
+            {
+                "text": "Invoice",
+                "confidence": 95,
+                "bbox": { "x0": 254, "y0": 311, "x1": 474, "y1": 362 }
+            },
+            {
+                "text": "2026-118",
+                "confidence": 96,
+                "bbox": { "x0": 496, "y0": 306, "x1": 764, "y1": 358 }
+            }
+        ]
+    },
+    {
+        "text": "Dear customer, please find the amount due below. Payment is due on 14 March 2026\n",
+        "confidence": 96,
+        "bbox": { "x0": 255, "y0": 411, "x1": 1716, "y1": 465 },
+        "baseline": { "x0": 255, "y0": 460, "x1": 1716, "y1": 440 },
+        "rowAttributes": { "rowHeight": 40, "descenders": 9, "ascenders": 10 },
+        "words": [
+            {
+                "text": "Dear",
+                "confidence": 96,
+                "bbox": { "x0": 255, "y0": 432, "x1": 337, "y1": 460 }
+            },
+            {
+                "text": "customer,",
+                "confidence": 96,
+                "bbox": { "x0": 348, "y0": 432, "x1": 517, "y1": 462 }
+            },
+            {
+                "text": "please",
+                "confidence": 96,
+                "bbox": { "x0": 529, "y0": 425, "x1": 636, "y1": 465 }
+            },
+            {
+                "text": "find",
+                "confidence": 96,
+                "bbox": { "x0": 646, "y0": 423, "x1": 715, "y1": 455 }
+            },
+            {
+                "text": "the",
+                "confidence": 96,
+                "bbox": { "x0": 725, "y0": 423, "x1": 779, "y1": 454 }
+            },
+            {
+                "text": "amount",
+                "confidence": 96,
+                "bbox": { "x0": 791, "y0": 425, "x1": 924, "y1": 453 }
+            },
+            {
+                "text": "due",
+                "confidence": 96,
+                "bbox": { "x0": 935, "y0": 420, "x1": 997, "y1": 451 }
+            },
+            {
+                "text": "below.",
+                "confidence": 96,
+                "bbox": { "x0": 1007, "y0": 418, "x1": 1118, "y1": 450 }
+            },
+            {
+                "text": "Payment",
+                "confidence": 96,
+                "bbox": { "x0": 1131, "y0": 419, "x1": 1281, "y1": 456 }
+            },
+            {
+                "text": "is",
+                "confidence": 96,
+                "bbox": { "x0": 1293, "y0": 416, "x1": 1319, "y1": 446 }
+            },
+            {
+                "text": "due",
+                "confidence": 96,
+                "bbox": { "x0": 1331, "y0": 414, "x1": 1393, "y1": 446 }
+            },
+            {
+                "text": "on",
+                "confidence": 96,
+                "bbox": { "x0": 1404, "y0": 423, "x1": 1446, "y1": 444 }
+            },
+            {
+                "text": "14",
+                "confidence": 96,
+                "bbox": { "x0": 1460, "y0": 421, "x1": 1495, "y1": 450 }
+            },
+            {
+                "text": "March",
+                "confidence": 96,
+                "bbox": { "x0": 1506, "y0": 411, "x1": 1616, "y1": 443 }
+            },
+            {
+                "text": "2026",
+                "confidence": 96,
+                "bbox": { "x0": 1629, "y0": 411, "x1": 1716, "y1": 441 }
+            }
+        ]
+    },
+    {
+        "text": "and should be made by bank transfer.\n",
+        "confidence": 96,
+        "bbox": { "x0": 255, "y0": 467, "x1": 902, "y1": 509 },
+        "baseline": { "x0": 255, "y0": 507, "x1": 902, "y1": 497 },
+        "rowAttributes": { "rowHeight": 39, "descenders": 8, "ascenders": 10 },
+        "words": [
+            {
+                "text": "and",
+                "confidence": 96,
+                "bbox": { "x0": 255, "y0": 475, "x1": 318, "y1": 507 }
+            },
+            {
+                "text": "should",
+                "confidence": 96,
+                "bbox": { "x0": 330, "y0": 473, "x1": 445, "y1": 506 }
+            },
+            {
+                "text": "be",
+                "confidence": 96,
+                "bbox": { "x0": 455, "y0": 473, "x1": 495, "y1": 504 }
+            },
+            {
+                "text": "made",
+                "confidence": 96,
+                "bbox": { "x0": 507, "y0": 471, "x1": 600, "y1": 503 }
+            },
+            {
+                "text": "by",
+                "confidence": 96,
+                "bbox": { "x0": 611, "y0": 470, "x1": 652, "y1": 509 }
+            },
+            {
+                "text": "bank",
+                "confidence": 96,
+                "bbox": { "x0": 661, "y0": 469, "x1": 747, "y1": 501 }
+            },
+            {
+                "text": "transfer.",
+                "confidence": 96,
+                "bbox": { "x0": 757, "y0": 467, "x1": 902, "y1": 499 }
+            }
+        ]
+    },
+    {
+        "text": "Design work | MVR 4,500.00\n",
+        "confidence": 83,
+        "bbox": { "x0": 299, "y0": 555, "x1": 801, "y1": 615 },
+        "baseline": { "x0": 299, "y0": 609, "x1": 801, "y1": 602 },
+        "rowAttributes": {
+            "rowHeight": 59.601433,
+            "descenders": 11.601433,
+            "ascenders": 21
+        },
+        "words": [
+            {
+                "text": "Design",
+                "confidence": 81,
+                "bbox": { "x0": 299, "y0": 581, "x1": 407, "y1": 615 }
+            },
+            {
+                "text": "work",
+                "confidence": 81,
+                "bbox": { "x0": 419, "y0": 580, "x1": 494, "y1": 607 }
+            },
+            {
+                "text": "|",
+                "confidence": 78,
+                "bbox": { "x0": 522, "y0": 551, "x1": 546, "y1": 621 }
+            },
+            {
+                "text": "MVR",
+                "confidence": 78,
+                "bbox": { "x0": 575, "y0": 556, "x1": 655, "y1": 605 }
+            },
+            {
+                "text": "4,500.00",
+                "confidence": 96,
+                "bbox": { "x0": 663, "y0": 555, "x1": 801, "y1": 607 }
+            }
+        ]
+    },
+    {
+        "text": "Hosting || MVR 1,200.00\n",
+        "confidence": 85,
+        "bbox": { "x0": 300, "y0": 652, "x1": 802, "y1": 699 },
+        "baseline": { "x0": 300, "y0": 688, "x1": 838, "y1": 680 },
+        "rowAttributes": {
+            "rowHeight": 34.787685,
+            "descenders": 7.7876844,
+            "ascenders": 8.8757334
+        },
+        "words": [
+            {
+                "text": "Hosting",
+                "confidence": 96,
+                "bbox": { "x0": 300, "y0": 656, "x1": 418, "y1": 699 }
+            },
+            {
+                "text": "||",
+                "confidence": 54,
+                "bbox": { "x0": 531, "y0": 652, "x1": 532, "y1": 670 }
+            },
+            {
+                "text": "MVR",
+                "confidence": 96,
+                "bbox": { "x0": 576, "y0": 656, "x1": 653, "y1": 684 }
+            },
+            {
+                "text": "1,200.00",
+                "confidence": 96,
+                "bbox": { "x0": 667, "y0": 654, "x1": 802, "y1": 686 }
+            }
+        ]
+    },
+    {
+        "text": "Thank you for your business.\n",
+        "confidence": 96,
+        "bbox": { "x0": 257, "y0": 757, "x1": 756, "y1": 799 },
+        "baseline": { "x0": 257, "y0": 793, "x1": 756, "y1": 786 },
+        "rowAttributes": { "rowHeight": 40, "descenders": 9, "ascenders": 10 },
+        "words": [
+            {
+                "text": "Thank",
+                "confidence": 96,
+                "bbox": { "x0": 257, "y0": 761, "x1": 369, "y1": 793 }
+            },
+            {
+                "text": "you",
+                "confidence": 96,
+                "bbox": { "x0": 378, "y0": 770, "x1": 440, "y1": 799 }
+            },
+            {
+                "text": "for",
+                "confidence": 96,
+                "bbox": { "x0": 451, "y0": 759, "x1": 501, "y1": 790 }
+            },
+            {
+                "text": "your",
+                "confidence": 96,
+                "bbox": { "x0": 510, "y0": 768, "x1": 589, "y1": 798 }
+            },
+            {
+                "text": "business.",
+                "confidence": 96,
+                "bbox": { "x0": 598, "y0": 757, "x1": 756, "y1": 788 }
+            }
+        ]
+    }
+]
